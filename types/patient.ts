@@ -1,0 +1,28 @@
+export type PatientStatus = "active" | "inactive" | "in_progress";
+
+export type Patient = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  social_link: string | null;
+  birth_date: string | null;
+  last_visit_date: string | null;
+  status: PatientStatus;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PatientImageType = "before" | "after";
+
+export type PatientImage = {
+  id: string;
+  patient_id: string;
+  type: PatientImageType;
+  image_url: string;
+  created_at: string;
+};
+
+export type PatientWithImages = Patient & {
+  images: PatientImage[];
+};
