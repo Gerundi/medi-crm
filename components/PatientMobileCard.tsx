@@ -37,21 +37,25 @@ export function PatientMobileCard({ patient: p }: { patient: Patient }) {
           <PatientStatusBadge status={p.status} className="shrink-0" />
         </div>
         <div className="mt-4 space-y-3 text-sm">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Телефон</p>
-              {p.phone ? (
-                <div className="mt-1" onClick={(e) => e.stopPropagation()}>
-                  <PatientTablePhone phone={p.phone} />
-                </div>
-              ) : (
-                <p className="mt-1 text-slate-400">Не указано</p>
-              )}
-            </div>
-            <div className="rounded-xl bg-slate-50/80 px-3 py-2.5 ring-1 ring-slate-100/80">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Последний приём</p>
-              <p className="mt-1 text-[15px] font-semibold text-slate-800">{cellDate(p.last_visit_date)}</p>
-            </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Телефон</p>
+            {p.phone ? (
+              <div className="mt-1" onClick={(e) => e.stopPropagation()}>
+                <PatientTablePhone phone={p.phone} />
+              </div>
+            ) : (
+              <p className="mt-1 text-slate-400">Не указано</p>
+            )}
           </div>
+          <div className="rounded-xl bg-slate-50/80 px-3 py-2.5 ring-1 ring-slate-100/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Дата рождения</p>
+            <p className="mt-1 text-[15px] font-semibold text-slate-800">{cellDate(p.birth_date)}</p>
+          </div>
+          <div className="rounded-xl bg-slate-50/80 px-3 py-2.5 ring-1 ring-slate-100/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Последний приём</p>
+            <p className="mt-1 text-[15px] font-semibold text-slate-800">{cellDate(p.last_visit_date)}</p>
+          </div>
+        </div>
       </div>
     </article>
   );
