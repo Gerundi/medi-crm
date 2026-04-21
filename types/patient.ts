@@ -19,8 +19,9 @@ export type PatientImage = {
   id: string;
   patient_id: string;
   type: PatientImageType;
-  image_url: string;
   created_at: string;
+  /** Signed URL (короткий TTL), подставляется на сервере */
+  image_url: string;
 };
 
 export type PatientWithImages = Patient & {

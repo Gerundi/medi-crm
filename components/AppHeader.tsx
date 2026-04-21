@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { PlusIcon } from "@/components/icons/PlusIcon";
+import { createClient } from "@/lib/supabase/client";
 
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/patients") {
@@ -14,6 +15,14 @@ function isNavActive(pathname: string, href: string): boolean {
 
 export function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  async function handleLogout() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm shadow-slate-200/30 backdrop-blur-md">
@@ -43,10 +52,24 @@ export function AppHeader() {
           <HeaderNavLink href="/birthdays" active={isNavActive(pathname, "/birthdays")}>
             Дни рождения
           </HeaderNavLink>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="rounded-full px-4 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100/80 hover:text-slate-900 md:hidden"
+          >
+            Выйти
+          </button>
         </nav>
 
         {/* Кнопка справа (десктоп) */}
-        <div className="hidden justify-end md:flex">
+        <div className="hidden items-center justify-end gap-2 md:flex">
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="rounded-xl px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            Выйти
+          </button>
           <Link
             href="/patients/new"
             className="inline-flex h-9 items-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white shadow-md shadow-teal-900/12 ring-1 ring-teal-800/20 transition hover:bg-teal-800 hover:shadow-lg"

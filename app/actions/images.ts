@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { removeStorageObjects, storagePathFromPublicUrl } from "@/lib/storage";
+import { removeStorageObjects } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import type { PatientImageType } from "@/types/patient";
 
@@ -11,17 +11,22 @@ export type ImageActionState = { error?: string; ok?: boolean };
 export async function registerPatientImage(
   patientId: string,
   type: PatientImageType,
-  imageUrl: string,
+  storagePath: string,
 ): Promise<ImageActionState> {
-  const url = imageUrl.trim();
-  if (!url) return { error: "Пустая ссылка на изображение" };
+  const path = storagePath.trim();
+  if (!path) return { error: "Пустой путь к файлу" };
   if (type !== "before" && type !== "after") return { error: "Некорректный тип фото" };
+
+  const prefix = `${patientId}/${type}/`;
+  if (!path.startsWith(prefix)) {
+    return { error: "Путь к файлу не соответствует пациенту и типу фото" };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.from("patient_images").insert({
     patient_id: patientId,
     type,
-    image_url: url,
+    storage_path: path,
   });
 
   if (error) {
@@ -42,7 +47,7 @@ export async function deletePatientImage(formData: FormData): Promise<{ error?: 
   const supabase = await createClient();
   const { data: row, error: fetchErr } = await supabase
     .from("patient_images")
-    .select("id, image_url, patient_id")
+    .select("id, storage_path, patient_id")
     .eq("id", imageId)
     .eq("patient_id", patientId)
     .maybeSingle();
@@ -50,7 +55,7 @@ export async function deletePatientImage(formData: FormData): Promise<{ error?: 
   if (fetchErr) return { error: fetchErr.message };
   if (!row) return { error: "Запись не найдена" };
 
-  const path = storagePathFromPublicUrl(String(row.image_url));
+  const path = String(row.storage_path ?? "").trim();
   if (path) {
     try {
       await removeStorageObjects(supabase, [path]);

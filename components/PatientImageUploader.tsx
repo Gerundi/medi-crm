@@ -59,8 +59,7 @@ export function PatientImageUploader({ patientId, type, label }: Props) {
           return;
         }
 
-        const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path);
-        const res = await registerPatientImage(patientId, type, pub.publicUrl);
+        const res = await registerPatientImage(patientId, type, path);
         if (res.error) {
           setStatus("error");
           setMessage(res.error);

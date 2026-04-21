@@ -1,3 +1,4 @@
+import { signPatientImageUrls } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { parsePatientStatus } from "@/lib/patient-status";
 import type { PatientListSort } from "@/lib/patient-sort";
@@ -70,12 +71,24 @@ export async function listPatientImages(patientId: string): Promise<PatientImage
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("patient_images")
-    .select("*")
+    .select("id, patient_id, type, storage_path, created_at")
     .eq("patient_id", patientId)
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
-  return (data ?? []) as PatientImage[];
+  const rows = data ?? [];
+  if (rows.length === 0) return [];
+
+  const paths = rows.map((r) => r.storage_path as string);
+  const signed = await signPatientImageUrls(supabase, paths);
+
+  return rows.map((row) => ({
+    id: row.id as string,
+    patient_id: row.patient_id as string,
+    type: row.type as PatientImage["type"],
+    created_at: row.created_at as string,
+    image_url: signed.get(row.storage_path as string) ?? "",
+  }));
 }
 
 export type PatientStats = {

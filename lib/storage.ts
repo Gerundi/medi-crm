@@ -2,7 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const PATIENT_IMAGES_BUCKET = "patient-images";
 
-/** Путь в bucket из публичного URL Supabase Storage */
+/** TTL signed URL (секунды); страницу при длительном просмотре обновите при истечении */
+export const PATIENT_IMAGE_SIGNED_URL_TTL = 180;
+
+/** Путь в bucket из старого публичного URL (миграции / отладка) */
 export function storagePathFromPublicUrl(imageUrl: string): string | null {
   const u = imageUrl.trim();
   const marker = `/object/public/${PATIENT_IMAGES_BUCKET}/`;
@@ -10,6 +13,27 @@ export function storagePathFromPublicUrl(imageUrl: string): string | null {
   if (i === -1) return null;
   const path = decodeURIComponent(u.slice(i + marker.length).split("?")[0] ?? "");
   return path || null;
+}
+
+/** Подписанные URL для списка путей (роль authenticated в Storage RLS). */
+export async function signPatientImageUrls(
+  supabase: SupabaseClient,
+  paths: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.filter(Boolean))];
+  const map = new Map<string, string>();
+  await Promise.all(
+    unique.map(async (path) => {
+      const { data, error } = await supabase.storage
+        .from(PATIENT_IMAGES_BUCKET)
+        .createSignedUrl(path, PATIENT_IMAGE_SIGNED_URL_TTL);
+      if (error || !data?.signedUrl) {
+        throw new Error(error?.message ?? `Не удалось подписать: ${path}`);
+      }
+      map.set(path, data.signedUrl);
+    }),
+  );
+  return map;
 }
 
 /** Все объекты в `{patientId}/before|after/*` для удаления */

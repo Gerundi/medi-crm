@@ -26,11 +26,11 @@ create table if not exists public.patient_images (
   id uuid primary key default gen_random_uuid(),
   patient_id uuid not null references public.patients (id) on delete cascade,
   type text not null check (type in ('before', 'after')),
-  image_url text not null,
+  storage_path text not null,
   created_at timestamptz not null default now()
 );
 
-comment on table public.patient_images is 'Ссылки на фото до/после в Supabase Storage';
+comment on table public.patient_images is 'Путь к объекту в bucket patient-images (доступ по signed URL)';
 
 -- ---------------------------------------------------------------------------
 -- Индексы
@@ -62,53 +62,54 @@ for each row
 execute function public.set_updated_at();
 
 -- ---------------------------------------------------------------------------
--- RLS (MVP без авторизации — открытые политики для anon/authenticated)
--- ВАЖНО: перед публикацией в интернет включите Auth и сузьте политики.
+-- RLS: только вошедшие пользователи (Supabase Auth, роль authenticated)
 -- ---------------------------------------------------------------------------
 alter table public.patients enable row level security;
 alter table public.patient_images enable row level security;
 
 drop policy if exists "mvp_patients_all" on public.patients;
-create policy "mvp_patients_all"
+drop policy if exists "crm_patients_staff" on public.patients;
+create policy "crm_patients_staff"
 on public.patients
 for all
-to anon, authenticated
+to authenticated
 using (true)
 with check (true);
 
 drop policy if exists "mvp_patient_images_all" on public.patient_images;
-create policy "mvp_patient_images_all"
+drop policy if exists "crm_patient_images_staff" on public.patient_images;
+create policy "crm_patient_images_staff"
 on public.patient_images
 for all
-to anon, authenticated
+to authenticated
 using (true)
 with check (true);
 
 -- ---------------------------------------------------------------------------
--- Storage: bucket patient-images (публичное чтение для простого MVP)
+-- Storage: bucket patient-images (приватный; в UI — signed URL с сервера)
 -- Папки: {patient_id}/before/... и {patient_id}/after/...
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
-values ('patient-images', 'patient-images', true)
-on conflict (id) do nothing;
+values ('patient-images', 'patient-images', false)
+on conflict (id) do update set public = excluded.public;
 
 drop policy if exists "patient_images_select" on storage.objects;
 create policy "patient_images_select"
-on storage.objects for select to public
+on storage.objects for select to authenticated
 using (bucket_id = 'patient-images');
 
 drop policy if exists "patient_images_insert" on storage.objects;
 create policy "patient_images_insert"
-on storage.objects for insert to anon, authenticated
+on storage.objects for insert to authenticated
 with check (bucket_id = 'patient-images');
 
 drop policy if exists "patient_images_update" on storage.objects;
 create policy "patient_images_update"
-on storage.objects for update to anon, authenticated
+on storage.objects for update to authenticated
 using (bucket_id = 'patient-images')
 with check (bucket_id = 'patient-images');
 
 drop policy if exists "patient_images_delete" on storage.objects;
 create policy "patient_images_delete"
-on storage.objects for delete to anon, authenticated
+on storage.objects for delete to authenticated
 using (bucket_id = 'patient-images');
