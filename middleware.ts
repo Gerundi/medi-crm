@@ -10,6 +10,7 @@ export const config = {
   matcher: [
     "/patients/:path*",
     "/birthdays",
+    "/plasma",
     "/login",
   ],
 };

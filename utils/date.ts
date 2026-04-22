@@ -57,3 +57,16 @@ export function parseDdMmYyyyToIso(raw: string): string | null {
   if (!isValidYmd(y, mo, d)) return null;
   return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
+
+export function addMonthsToIso(iso: string, months: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d || !Number.isInteger(months)) return iso;
+
+  const monthIndex = m - 1 + months;
+  const targetYear = y + Math.floor(monthIndex / 12);
+  const targetMonth = ((monthIndex % 12) + 12) % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const targetDay = Math.min(d, maxDay);
+
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`;
+}

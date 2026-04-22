@@ -49,6 +49,9 @@ export function AppHeader() {
           <HeaderNavLink href="/patients" active={isNavActive(pathname, "/patients")}>
             Пациенты
           </HeaderNavLink>
+          <HeaderNavLink href="/plasma" active={isNavActive(pathname, "/plasma")}>
+            Плазмотерапия
+          </HeaderNavLink>
           <HeaderNavLink href="/birthdays" active={isNavActive(pathname, "/birthdays")}>
             Дни рождения
           </HeaderNavLink>

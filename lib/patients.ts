@@ -10,6 +10,11 @@ function coercePatient(row: Record<string, unknown>): Patient {
     ...p,
     status: parsePatientStatus(row.status),
     notes: p.notes == null || p.notes === "" ? null : String(p.notes),
+    plasma_course_active: Boolean(row.plasma_course_active),
+    plasma_sessions_done:
+      typeof row.plasma_sessions_done === "number" && Number.isFinite(row.plasma_sessions_done)
+        ? Math.max(0, Math.min(12, Math.floor(row.plasma_sessions_done)))
+        : 0,
   };
 }
 
@@ -132,4 +137,127 @@ export async function listAllPatientsForBirthdays(): Promise<Patient[]> {
 
   if (error) throw new Error(error.message);
   return (data ?? []).map((row) => coercePatient(row as Record<string, unknown>));
+}
+
+export type PlasmaListItem = {
+  id: string;
+  full_name: string;
+  plasma_transplant_date: string | null;
+  plasma_last_session_date: string | null;
+  plasma_next_session_date: string | null;
+  plasma_sessions_done: number;
+  month_number: number;
+  status_key: "soon" | "overdue" | "active";
+  status_label: string;
+};
+
+function daysDiffFromToday(targetIso: string, today: Date): number {
+  const [y, m, d] = targetIso.split("-").map(Number);
+  if (!y || !m || !d) return 0;
+  const targetUtc = Date.UTC(y, m - 1, d);
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return Math.floor((targetUtc - todayUtc) / (24 * 60 * 60 * 1000));
+}
+
+export async function listPlasmaPatients(): Promise<PlasmaListItem[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("patients")
+    .select(
+      "id, full_name, plasma_transplant_date, plasma_last_session_date, plasma_next_session_date, plasma_sessions_done, plasma_course_active",
+    )
+    .eq("plasma_course_active", true)
+    .order("full_name", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  const today = new Date();
+
+  const prepared = rows.map((row) => {
+    const sessionsDone =
+      typeof row.plasma_sessions_done === "number" && Number.isFinite(row.plasma_sessions_done)
+        ? Math.max(0, Math.min(12, Math.floor(row.plasma_sessions_done)))
+        : 0;
+    const monthNumber = Math.min(12, sessionsDone + 1);
+    const next = row.plasma_next_session_date as string | null;
+
+    if (!next) {
+      return {
+        id: row.id as string,
+        full_name: row.full_name as string,
+        plasma_transplant_date: row.plasma_transplant_date as string | null,
+        plasma_last_session_date: row.plasma_last_session_date as string | null,
+        plasma_next_session_date: null,
+        plasma_sessions_done: sessionsDone,
+        month_number: monthNumber,
+        status_key: "active" as const,
+        status_label: "Курс идет сейчас",
+        sortWeight: 2,
+        sortDays: 9999,
+      };
+    }
+
+    const diff = daysDiffFromToday(next, today);
+    if (diff < 0) {
+      return {
+        id: row.id as string,
+        full_name: row.full_name as string,
+        plasma_transplant_date: row.plasma_transplant_date as string | null,
+        plasma_last_session_date: row.plasma_last_session_date as string | null,
+        plasma_next_session_date: next,
+        plasma_sessions_done: sessionsDone,
+        month_number: monthNumber,
+        status_key: "overdue" as const,
+        status_label: `Просрочка ${Math.abs(diff)} дн.`,
+        sortWeight: 0,
+        sortDays: diff,
+      };
+    }
+    if (diff <= 7) {
+      return {
+        id: row.id as string,
+        full_name: row.full_name as string,
+        plasma_transplant_date: row.plasma_transplant_date as string | null,
+        plasma_last_session_date: row.plasma_last_session_date as string | null,
+        plasma_next_session_date: next,
+        plasma_sessions_done: sessionsDone,
+        month_number: monthNumber,
+        status_key: "soon" as const,
+        status_label: diff === 0 ? "Сеанс сегодня" : `Сеанс через ${diff} дн.`,
+        sortWeight: 1,
+        sortDays: diff,
+      };
+    }
+    return {
+      id: row.id as string,
+      full_name: row.full_name as string,
+      plasma_transplant_date: row.plasma_transplant_date as string | null,
+      plasma_last_session_date: row.plasma_last_session_date as string | null,
+      plasma_next_session_date: next,
+      plasma_sessions_done: sessionsDone,
+      month_number: monthNumber,
+      status_key: "active" as const,
+      status_label: "Курс идет сейчас",
+      sortWeight: 2,
+      sortDays: diff,
+    };
+  });
+
+  prepared.sort((a, b) => {
+    if (a.sortWeight !== b.sortWeight) return a.sortWeight - b.sortWeight;
+    if (a.sortWeight !== 2 && a.sortDays !== b.sortDays) return a.sortDays - b.sortDays;
+    return a.full_name.localeCompare(b.full_name, "ru");
+  });
+
+  return prepared.map((item) => ({
+    id: item.id,
+    full_name: item.full_name,
+    plasma_transplant_date: item.plasma_transplant_date,
+    plasma_last_session_date: item.plasma_last_session_date,
+    plasma_next_session_date: item.plasma_next_session_date,
+    plasma_sessions_done: item.plasma_sessions_done,
+    month_number: item.month_number,
+    status_key: item.status_key,
+    status_label: item.status_label,
+  }));
 }

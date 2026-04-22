@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /** Страницы CRM: без сессии → только /login */
 function isProtectedPath(pathname: string): boolean {
-  if (pathname === "/patients" || pathname === "/birthdays") return true;
+  if (pathname === "/patients" || pathname === "/birthdays" || pathname === "/plasma") return true;
   if (pathname.startsWith("/patients/")) return true;
   return false;
 }

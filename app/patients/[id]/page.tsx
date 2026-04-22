@@ -5,6 +5,7 @@ import { DeletePatientSection } from "@/components/DeletePatientSection";
 import { LongAbsenceWarning } from "@/components/LongAbsenceWarning";
 import { PatientCardQuickPanel } from "@/components/PatientCardQuickPanel";
 import { PatientImageSection } from "@/components/PatientImageSection";
+import { PlasmaTherapyPanel } from "@/components/PlasmaTherapyPanel";
 import { showLongAbsenceWarning } from "@/lib/patient-absence";
 import { getPatientById, listPatientImages } from "@/lib/patients";
 import { formatDateRu } from "@/utils/date";
@@ -77,6 +78,7 @@ export default async function PatientDetailPage({ params }: PageProps) {
       </dl>
 
       <PatientCardQuickPanel patient={patient} />
+      <PlasmaTherapyPanel patient={patient} />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <PatientImageSection patientId={patient.id} title="Фото «до»" type="before" images={images} />

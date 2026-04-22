@@ -7,6 +7,12 @@ export type Patient = {
   social_link: string | null;
   birth_date: string | null;
   last_visit_date: string | null;
+  plasma_transplant_date: string | null;
+  plasma_course_active: boolean;
+  plasma_first_session_date: string | null;
+  plasma_next_session_date: string | null;
+  plasma_sessions_done: number;
+  plasma_last_session_date: string | null;
   status: PatientStatus;
   notes: string | null;
   created_at: string;

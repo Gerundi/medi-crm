@@ -7,7 +7,7 @@ import { listPatientStorageObjectPaths, removeStorageObjects } from "@/lib/stora
 import { parsePatientStatus } from "@/lib/patient-status";
 import { normalizePhoneInput } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
-import { parseDdMmYyyyToIso } from "@/utils/date";
+import { addMonthsToIso, parseDdMmYyyyToIso } from "@/utils/date";
 
 function emptyToNull(s: string): string | null {
   const t = s.trim();
@@ -167,5 +167,89 @@ export async function updatePatientQuickFields(patientId: string, formData: Form
   revalidatePath("/patients");
   revalidatePath(`/patients/${patientId}`);
   revalidatePath("/birthdays");
+  return null;
+}
+
+/** Курс плазмотерапии в карточке пациента */
+export async function updatePatientPlasmaTherapy(patientId: string, formData: FormData): Promise<string | null> {
+  const transplantRaw = String(formData.get("plasma_transplant_date") ?? "").trim();
+  const firstRaw = String(formData.get("plasma_first_session_date") ?? "").trim();
+  const nextRaw = String(formData.get("plasma_next_session_date") ?? "").trim();
+  const lastRaw = String(formData.get("plasma_last_session_date") ?? "").trim();
+
+  const plasma_transplant_date = parseDateField(formData.get("plasma_transplant_date"));
+  const plasma_first_session_date = parseDateField(formData.get("plasma_first_session_date"));
+  const plasma_next_session_date = parseDateField(formData.get("plasma_next_session_date"));
+  const plasma_last_session_date = parseDateField(formData.get("plasma_last_session_date"));
+
+  if (transplantRaw && plasma_transplant_date === null) return "Проверьте дату операции";
+  if (firstRaw && plasma_first_session_date === null) return "Проверьте дату первого сеанса";
+  if (nextRaw && plasma_next_session_date === null) return "Проверьте дату следующего сеанса";
+  if (lastRaw && plasma_last_session_date === null) return "Проверьте дату последнего сеанса";
+
+  const plasma_course_active = String(formData.get("plasma_course_active") ?? "") === "on";
+
+  const doneRaw = String(formData.get("plasma_sessions_done") ?? "").trim();
+  const plasma_sessions_done = Number(doneRaw);
+  if (!Number.isInteger(plasma_sessions_done) || plasma_sessions_done < 0 || plasma_sessions_done > 12) {
+    return "Пройдено должно быть целым числом от 0 до 12";
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("patients")
+    .update({
+      plasma_transplant_date,
+      plasma_course_active,
+      plasma_first_session_date,
+      plasma_next_session_date,
+      plasma_sessions_done,
+      plasma_last_session_date,
+    })
+    .eq("id", patientId);
+
+  if (error) return error.message;
+
+  revalidatePath("/patients");
+  revalidatePath(`/patients/${patientId}`);
+  return null;
+}
+
+/** Отметка очередного посещения по плазмотерапии */
+export async function markPlasmaVisit(patientId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error: fetchError } = await supabase
+    .from("patients")
+    .select(
+      "id, plasma_course_active, plasma_sessions_done, plasma_first_session_date, plasma_next_session_date",
+    )
+    .eq("id", patientId)
+    .maybeSingle();
+
+  if (fetchError) return fetchError.message;
+  if (!data) return "Пациент не найден";
+  if (!data.plasma_course_active) return "Курс плазмотерапии не активен";
+
+  const done = Number(data.plasma_sessions_done ?? 0);
+  if (done >= 12) return "Курс уже завершен (12 из 12)";
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const sessionDate = data.plasma_next_session_date ?? todayIso;
+  const nextDone = done + 1;
+  const finished = nextDone >= 12;
+
+  const updatePayload = {
+    plasma_sessions_done: nextDone,
+    plasma_last_session_date: sessionDate,
+    plasma_first_session_date: data.plasma_first_session_date ?? sessionDate,
+    plasma_next_session_date: finished ? null : addMonthsToIso(sessionDate, 1),
+    plasma_course_active: finished ? false : true,
+  };
+
+  const { error: updateError } = await supabase.from("patients").update(updatePayload).eq("id", patientId);
+  if (updateError) return updateError.message;
+
+  revalidatePath("/patients");
+  revalidatePath(`/patients/${patientId}`);
   return null;
 }
